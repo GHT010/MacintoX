@@ -1,0 +1,40 @@
+name: Build ISO
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Unzip project (any .zip name)
+        run: |
+          ls -la
+          for z in ./*.zip; do unzip -q -o "$z"; done
+          test -f mxos/build.sh || { echo "mxos/build.sh not found after unzip"; ls -R | head -50; exit 1; }
+          cd mxos
+          chmod +x build.sh auto/* config/hooks/live/* config/includes.chroot/usr/local/bin/*
+
+      - name: Build ISO in a Debian 12 container
+        run: |
+          cd mxos
+          ./build.sh --docker
+
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mxos-iso
+          path: |
+            mxos/mxos-amd64.iso
+            mxos/mxos-amd64.iso.sha256
+            mxos/build.log
+          compression-level: 0
+          retention-days: 14
